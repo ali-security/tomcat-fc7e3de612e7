@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import jakarta.servlet.ServletContext;
+
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -169,6 +171,15 @@ public class TestDefaultServletPut extends TomcatBaseTest {
             // Not valid
             Assert.assertTrue(putClient.isResponse400());
         }
+
+        // Partial PUT must not leave a file with a predictable name (derived
+        // from the request path) nor any other temporary file behind in the
+        // work directory (CVE-2025-24813)
+        File tempDir = (File) ctxt.getServletContext().getAttribute(ServletContext.TEMPDIR);
+        Assert.assertFalse(new File(tempDir, ".test.txt").exists());
+        String[] leftOverFiles = tempDir.list((dir, name) -> name.startsWith("put-part-"));
+        Assert.assertNotNull(leftOverFiles);
+        Assert.assertEquals(0, leftOverFiles.length);
 
         // Check for the final resource
         String path = "http://localhost:" + getPort() + "/test.txt";
